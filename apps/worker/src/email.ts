@@ -4,12 +4,30 @@ function escape(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
 }
 
-export async function sendEmail(env: Env, profile: Profile, poem: Poem | null, feedbackToken: string, birthday?: Birthday): Promise<string> {
+export function birthdayEmailDetails(birthday: Birthday, timezone: string, at: Date) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at).map(p => [p.type, p.value]));
+  const year = Number(parts.year);
+  const today = Date.UTC(year, Number(parts.month) - 1, Number(parts.day));
+  const [, month, day] = birthday.birth_date.split("-").map(Number);
+  const occurrence = (y: number) => {
+    const lastDay = new Date(Date.UTC(y, month, 0)).getUTCDate();
+    return Date.UTC(y, month - 1, Math.min(day, lastDay));
+  };
+  const current = occurrence(year);
+  const target = current < today ? occurrence(year + 1) : current;
+  const days = (target - today) / 86400000;
+  const date = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(target);
+  const name = birthday.person_name;
+  const subject = days === 0 ? `It's ${name}'s birthday today` : `${name}'s birthday is in ${days} ${days === 1 ? "day" : "days"}`;
+  const intro = days === 0 ? `<p>Today, ${date}, is <strong>${escape(name)}'s birthday</strong>.</p>` : `<p>A gentle reminder: <strong>${escape(name)}'s birthday</strong> is on <strong>${date}</strong> — in ${days} ${days === 1 ? "day" : "days"}.</p>`;
+  return { subject, intro };
+}
+
+export async function sendEmail(env: Env, profile: Profile, poem: Poem | null, feedbackToken: string, birthday?: Birthday, at: Date = new Date()): Promise<string> {
   if (!env.RESEND_API_KEY || !env.FROM_EMAIL) throw new Error("Email delivery is not configured.");
-  const subject = birthday ? `${birthday.person_name}'s birthday is coming` : `Your poem for the week${poem ? ` — ${poem.title}` : ""}`;
-  const intro = birthday
-    ? `<p>A gentle reminder: <strong>${escape(birthday.person_name)}</strong>${birthday.relationship ? `, ${escape(birthday.relationship)}` : ""} has a birthday approaching.</p>`
-    : `<p>Here is a little room in the week for you.</p>`;
+  const details = birthday ? birthdayEmailDetails(birthday, profile.timezone, at) : null;
+  const subject = details?.subject ?? `Your poem for the week${poem ? ` — ${poem.title}` : ""}`;
+  const intro = details?.intro ?? "<p>Here is a little room in the week for you.</p>";
   const poemHtml = poem
     ? `<hr><h2>${escape(poem.title)}</h2><p><em>${escape(poem.author ?? "Unknown author")}</em></p><p style="white-space:pre-line;line-height:1.7">${escape(poem.body)}</p>`
     : "";
