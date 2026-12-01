@@ -97,7 +97,7 @@ async function deliver(env: Env, profile: Profile, values: { birthday?: Birthday
   const feedbackToken = rows[0]?.feedback_token;
   if (!feedbackToken) return false;
   try {
-    const providerId = await sendEmail(env, profile, poem, feedbackToken, values.birthday);
+    const providerId = await sendEmail(env, profile, poem, feedbackToken, values.birthday, values.at);
     await finish(env, deliveryId, "sent", providerId);
     return true;
   } catch (cause) {
