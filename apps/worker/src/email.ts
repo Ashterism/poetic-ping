@@ -8,7 +8,9 @@ export function birthdayEmailDetails(birthday: Birthday, timezone: string, at: D
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at).map(p => [p.type, p.value]));
   const year = Number(parts.year);
   const today = Date.UTC(year, Number(parts.month) - 1, Number(parts.day));
-  const [, month, day] = birthday.birth_date.split("-").map(Number);
+  const [, monthText, dayText] = birthday.birth_date.split("-");
+  const month = Number(monthText);
+  const day = Number(dayText);
   const occurrence = (y: number) => {
     const lastDay = new Date(Date.UTC(y, month, 0)).getUTCDate();
     return Date.UTC(y, month - 1, Math.min(day, lastDay));
@@ -16,7 +18,8 @@ export function birthdayEmailDetails(birthday: Birthday, timezone: string, at: D
   const current = occurrence(year);
   const target = current < today ? occurrence(year + 1) : current;
   const days = (target - today) / 86400000;
-  const date = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(target);
+  const dateParts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).formatToParts(target).map(p => [p.type, p.value]));
+  const date = `${dateParts.weekday}, ${dateParts.day} ${dateParts.month}`;
   const name = birthday.person_name;
   const subject = days === 0 ? `It's ${name}'s birthday today` : `${name}'s birthday is in ${days} ${days === 1 ? "day" : "days"}`;
   const intro = days === 0 ? `<p>Today, ${date}, is <strong>${escape(name)}'s birthday</strong>.</p>` : `<p>A gentle reminder: <strong>${escape(name)}'s birthday</strong> is on <strong>${date}</strong> — in ${days} ${days === 1 ? "day" : "days"}.</p>`;
